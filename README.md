@@ -1,36 +1,53 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Agent Showdown — Vanilla ReAct vs LangGraph
 
-## Getting Started
+Side-by-side live comparison of two agents answering the same question.
 
-First, run the development server:
+- **Left — Vanilla ReAct**: a single LLM in a `while` loop with tools. One tool call per step, sequential, no retry.
+- **Right — LangGraph**: `planner → parallel searcher (fan-out) → critic → synthesizer`. The critic can route back to the planner with refined queries if findings are weak.
+
+Both stream reasoning to the browser over SSE. The LangGraph panel renders a live React Flow graph that lights up nodes as they execute.
+
+## Tradeoff
+
+- Simple factoids: vanilla wins on latency and tokens.
+- Multi-hop: LangGraph wins via parallel search.
+- Ambiguous / weak-source: LangGraph wins via critic-driven retry.
+
+Three preset queries demonstrate each case.
+
+## Stack
+
+- Next.js 16 (App Router, Turbopack), React 19
+- `@langchain/langgraph` 1.x (`StateGraph` + `Send` for fan-out)
+- `@langchain/anthropic` (Claude Haiku 4.5 by default)
+- `@tavily/core` for web search
+- React Flow for the graph viz
+- Tailwind v4 for styling
+
+## Running locally
 
 ```bash
+cp .env.local.example .env.local
+# Fill in ANTHROPIC_API_KEY and TAVILY_API_KEY
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Visit http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Env vars
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| name | required | notes |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | yes | https://console.anthropic.com |
+| `TAVILY_API_KEY` | yes | https://tavily.com (1000 free searches/month) |
+| `ANTHROPIC_MODEL` | no | defaults to `claude-haiku-4-5` |
 
-## Learn More
+## Deploy (Vercel)
 
-To learn more about Next.js, take a look at the following resources:
+1. Push to GitHub.
+2. Import at https://vercel.com/new.
+3. Add the env vars in the Vercel dashboard.
+4. Deploy.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The SSE routes use the Node runtime (`runtime = "nodejs"`, `maxDuration = 60`) — works on Vercel Hobby.
