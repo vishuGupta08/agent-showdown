@@ -58,10 +58,10 @@ export function EventLog({ events }: { events: AgentEvent[] }) {
   return (
     <div
       ref={ref}
-      className="font-mono text-xs leading-5 bg-zinc-950 border border-zinc-800 rounded p-3 h-64 overflow-y-auto"
+      className="h-64 overflow-y-auto rounded-lg border bg-background p-3 font-mono text-xs leading-5"
     >
       {events.length === 0 ? (
-        <div className="text-zinc-600">no events yet</div>
+        <div className="text-muted-foreground">no events yet</div>
       ) : (
         events.map((e, i) => (
           <div key={i} className={`whitespace-pre-wrap ${color(e.type)}`}>

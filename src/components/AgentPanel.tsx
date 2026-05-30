@@ -1,18 +1,47 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { EventLog } from "./EventLog";
 import type { AgentRunState } from "@/lib/useAgentStream";
+import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col">
-      <span className="text-[10px] uppercase tracking-wide text-zinc-500">
+    <div className="flex flex-col gap-0.5">
+      <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
         {label}
       </span>
-      <span className="text-sm font-mono text-zinc-200">{value}</span>
+      <span className="font-mono text-sm tabular-nums">{value}</span>
     </div>
   );
 }
+
+const STATUS: Record<
+  AgentRunState["status"],
+  { label: string; className: string }
+> = {
+  idle: { label: "idle", className: "bg-secondary text-muted-foreground" },
+  running: {
+    label: "running",
+    className: "bg-sky-500/15 text-sky-400 border-sky-500/20",
+  },
+  done: {
+    label: "done",
+    className: "bg-emerald-500/15 text-emerald-400 border-emerald-500/20",
+  },
+  error: {
+    label: "error",
+    className: "bg-destructive/15 text-destructive border-destructive/20",
+  },
+};
 
 export function AgentPanel({
   title,
@@ -27,36 +56,43 @@ export function AgentPanel({
   state: AgentRunState;
   children?: React.ReactNode;
 }) {
+  // Tick a live elapsed time while running; freeze to the reported latency on done.
+  // The tick is keyed to startedAt so a new run self-invalidates the old value
+  // (no synchronous reset needed).
+  const [tick, setTick] = useState<{ at: number; ms: number } | null>(null);
+  useEffect(() => {
+    if (state.status !== "running" || !state.startedAt) return;
+    const start = state.startedAt;
+    const id = setInterval(() => setTick({ at: start, ms: Date.now() - start }), 100);
+    return () => clearInterval(id);
+  }, [state.status, state.startedAt]);
+
+  const elapsed =
+    tick && tick.at === state.startedAt ? tick.ms : undefined;
   const latency =
     state.metrics.latencyMs ??
-    (state.status === "running" && state.startedAt
-      ? Date.now() - state.startedAt
-      : undefined);
-  return (
-    <div className="flex flex-col gap-3 border border-zinc-800 rounded-lg p-4 bg-zinc-950/40">
-      <div className="flex items-baseline justify-between">
-        <div>
-          <h2 className={`text-base font-semibold ${accent}`}>{title}</h2>
-          <p className="text-xs text-zinc-500">{subtitle}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <span
-            className={`text-[10px] px-2 py-0.5 rounded uppercase ${
-              state.status === "running"
-                ? "bg-sky-500/20 text-sky-300"
-                : state.status === "done"
-                  ? "bg-emerald-500/20 text-emerald-300"
-                  : state.status === "error"
-                    ? "bg-red-500/20 text-red-300"
-                    : "bg-zinc-700/30 text-zinc-400"
-            }`}
-          >
-            {state.status}
-          </span>
-        </div>
-      </div>
+    (state.status === "running" ? elapsed : undefined);
+  const status = STATUS[state.status];
 
-      <div className="grid grid-cols-3 gap-3 border-y border-zinc-800 py-2">
+  return (
+    <Card className="gap-0 overflow-hidden py-0">
+      <CardHeader className="flex flex-row items-start justify-between gap-3 border-b py-4">
+        <div className="space-y-1">
+          <CardTitle className={cn("text-base", accent)}>{title}</CardTitle>
+          <CardDescription className="text-xs">{subtitle}</CardDescription>
+        </div>
+        <Badge
+          variant="outline"
+          className={cn("uppercase tracking-wide", status.className)}
+        >
+          {state.status === "running" ? (
+            <span className="mr-1 inline-block size-1.5 animate-pulse rounded-full bg-current" />
+          ) : null}
+          {status.label}
+        </Badge>
+      </CardHeader>
+
+      <CardContent className="grid grid-cols-3 gap-3 border-b py-3">
         <Metric
           label="latency"
           value={latency != null ? `${(latency / 1000).toFixed(1)}s` : "—"}
@@ -69,17 +105,21 @@ export function AgentPanel({
           label="tool calls"
           value={state.metrics.toolCalls?.toString() ?? "—"}
         />
-      </div>
+      </CardContent>
 
-      {children}
+      <CardContent className="flex flex-col gap-3 py-4">
+        {children}
 
-      <EventLog events={state.events} />
+        <EventLog events={state.events} />
 
-      <div className="text-sm text-zinc-200 whitespace-pre-wrap min-h-[80px] border border-zinc-800 rounded p-3 bg-zinc-950">
-        {state.finalText || state.liveText || (
-          <span className="text-zinc-600">final answer will appear here</span>
-        )}
-      </div>
-    </div>
+        <div className="min-h-[88px] whitespace-pre-wrap rounded-lg border bg-background p-3 text-sm leading-relaxed">
+          {state.finalText || state.liveText || (
+            <span className="text-muted-foreground">
+              final answer will appear here
+            </span>
+          )}
+        </div>
+      </CardContent>
+    </Card>
   );
 }

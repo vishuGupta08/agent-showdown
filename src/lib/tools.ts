@@ -31,7 +31,6 @@ function safeEval(expr: string): string {
   if (!/^[\d+\-*/().\s,%^]+$/.test(expr)) return "error: invalid characters";
   try {
     const sanitized = expr.replace(/\^/g, "**");
-    // eslint-disable-next-line @typescript-eslint/no-implied-eval, no-new-func
     const fn = new Function(`"use strict"; return (${sanitized});`);
     const out = fn();
     return typeof out === "number" && Number.isFinite(out)

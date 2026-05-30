@@ -43,7 +43,7 @@ export function useAgentStream(endpoint: string) {
   }, []);
 
   const run = useCallback(
-    async (query: string) => {
+    async (query: string, apiKey?: string | null) => {
       abortRef.current?.abort();
       const ctrl = new AbortController();
       abortRef.current = ctrl;
@@ -51,9 +51,15 @@ export function useAgentStream(endpoint: string) {
       setState({ ...empty, status: "running", startedAt: Date.now() });
 
       try {
+        const headers: Record<string, string> = {
+          "Content-Type": "application/json",
+        };
+        // Sent over HTTPS, used server-side for this request only, never stored.
+        if (apiKey) headers["x-anthropic-key"] = apiKey;
+
         const res = await fetch(endpoint, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers,
           body: JSON.stringify({ query }),
           signal: ctrl.signal,
         });

@@ -18,23 +18,28 @@ Rules:
 - Do not call the same tool with the same arguments twice.
 - Stop calling tools as soon as you can answer the question.`;
 
-function getModel() {
+function getModel(apiKey?: string) {
   const model = process.env.ANTHROPIC_MODEL || "claude-haiku-4-5";
   return new ChatAnthropic({
     model,
     temperature: 0,
     streaming: true,
+    ...(apiKey ? { apiKey } : {}),
   }).bindTools(tools);
 }
 
-export async function runVanilla(query: string, emit: EventEmitter) {
+export async function runVanilla(
+  query: string,
+  emit: EventEmitter,
+  apiKey?: string,
+) {
   const started = Date.now();
   let totalTokens = 0;
   let toolCalls = 0;
 
   emit({ type: "start", node: "vanilla", text: query });
 
-  const llm = getModel();
+  const llm = getModel(apiKey);
   const messages: BaseMessage[] = [
     new SystemMessage(SYSTEM),
     new HumanMessage(query),

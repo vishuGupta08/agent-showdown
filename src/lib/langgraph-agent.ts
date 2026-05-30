@@ -37,10 +37,11 @@ const State = Annotation.Root({
 
 type StateType = typeof State.State;
 
-function getModel() {
+function getModel(apiKey?: string) {
   return new ChatAnthropic({
     model: process.env.ANTHROPIC_MODEL || "claude-haiku-4-5",
     temperature: 0,
+    ...(apiKey ? { apiKey } : {}),
   });
 }
 
@@ -61,8 +62,8 @@ const CritiqueSchema = z.object({
     .describe("If verdict=retry, queries that would fill the gaps."),
 });
 
-export function buildGraph(emit: EventEmitter) {
-  const llm = getModel();
+export function buildGraph(emit: EventEmitter, apiKey?: string) {
+  const llm = getModel(apiKey);
 
   async function planner(state: StateType): Promise<Partial<StateType>> {
     emit({ type: "node_enter", node: "planner" });
@@ -211,10 +212,14 @@ Retries used so far: ${state.retries}. Max retries: ${MAX_RETRIES}. If at max re
   return graph;
 }
 
-export async function runLangGraph(query: string, emit: EventEmitter) {
+export async function runLangGraph(
+  query: string,
+  emit: EventEmitter,
+  apiKey?: string,
+) {
   const started = Date.now();
   emit({ type: "start", node: "langgraph", text: query });
-  const graph = buildGraph(emit);
+  const graph = buildGraph(emit, apiKey);
   const final = await graph.invoke(
     { question: query },
     { recursionLimit: 12 },
